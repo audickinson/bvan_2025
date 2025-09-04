@@ -1,0 +1,310 @@
+---
+title: "Population genetics investigation"
+author: "Audrey Dickinson"
+date: "2025-05-01"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+Library dump
+```{r}
+# devtools::install_github("ropensci/rnaturalearthhires")  # High-res layer
+
+library(ggplot2)
+library(sf)
+library(tigris)
+library(dplyr)
+library(rnaturalearth)
+library(rnaturalearthdata)
+library(ggspatial)
+library(viridis)  # Nice color scales
+library(rnaturalearthhires)
+library(ggrepel)
+```
+
+```{r}
+# population codes 
+# Create a named vector of population codes
+pop_names <- c(
+  "CPEN Devils Canyon" = "DC",
+  "CPEN Case Springs" = "CS",
+  "Escondido Creek Pres" = "EC",
+  "Iron Mtn South" = "IM",
+  "Gibson Highlands" = "GH",
+  "Elfin Forest Reserve" = "EF",
+  "Mount Woodson South" = "MW",
+  "Del Dios Preserve" = "DD",
+  "Oakcrest Park" = "OP",
+  "Otay Mtn South" = "OM",
+  "Encinitas Ranch" = "ER"
+)
+
+# Convert to a data frame
+pop_info <- data.frame(
+  Site = names(pop_names),
+  Code = unname(pop_names),
+  stringsAsFactors = FALSE
+)
+```
+
+
+
+Load in climate + location + population data
+```{r}
+climate_data <- read.csv("WorldClim_Test - Test Extracted Data.csv", header=TRUE)
+# Delete last row with notes
+climate_data <- climate_data[-nrow(climate_data), ]
+
+# simplify
+climate_data <- climate_data %>%
+  dplyr::select(Latitude, Longitude, Occurrence, wc2.1_30s_elev)
+
+usgs <- read.csv("USGS_2018 - Sheet1.csv")
+relatedness <- read.csv("mean_relatedness_by_population.csv")
+he_fis <- read.csv("Bvan_population_heterozygosity_summary.csv")
+
+popdata <- popdata %>%
+  left_join(usgs, by = "Occurrence")
+
+```
+
+
+```{r}
+# Convert object type to sf
+pop_sf <- st_as_sf(popdata, coords = c("Longitude", "Latitude"), crs = 4326)
+```
+
+```{r}
+# Get US states with higher resolution
+us_states <- ne_states(country = "united states of america", returnclass = "sf")
+
+# Filter for California
+california <- us_states[us_states$name == "California", ]
+
+# Get California polygon
+us_states <- ne_states(country = "united states of america", returnclass = "sf")
+california <- us_states[us_states$name == "California", ]
+
+# Define bounding box (long/lat)
+sd_bbox <- st_bbox(c(xmin = -117.6, xmax = -116.0, ymin = 32.5, ymax = 33.5), crs = st_crs(california))
+
+# Crop the California polygon to this bbox
+sd_crop <- st_crop(california, sd_bbox)
+
+pop_sf <- st_as_sf(popdata, coords = c("Longitude", "Latitude"), crs = 4326)
+```
+
+```{r}
+set.seed(1234)
+# Genetic diversity
+ggplot() +
+  geom_sf(data = sd_crop, fill = "white", color = "black", size = 0.4) +
+  geom_sf(data = pop_sf, aes(color = usgs.He), size = 3) +
+  geom_text_repel(
+    data = pop_sf,
+    aes(geometry = geometry, label = Occurrence),
+    stat = "sf_coordinates",
+    min.segment.length = 0,
+    size = 3,
+    max.overlaps = Inf
+  ) +
+  scale_color_viridis_c(name = "usgs.He", option = "D", direction = -1) +
+  coord_sf(xlim = c(-117.6, -116.0), ylim = c(32.5, 33.5), expand = FALSE) +
+  theme_minimal(base_size = 14) +
+  theme(
+    panel.background = element_blank(),
+    panel.grid = element_blank(),
+    axis.text = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "right"
+  ) +
+  ggtitle("Genetic Diversity (He)")
+```
+
+```{r}
+set.seed(1234)
+
+# Relatedness
+ggplot() +
+  geom_sf(data = sd_crop, fill = "white", color = "black", size = 0.4) +
+  geom_sf(data = pop_sf, aes(color = usgs.r), size = 3) +
+  geom_text_repel(
+    data = pop_sf,
+    aes(geometry = geometry, label = Occurrence),
+    stat = "sf_coordinates",
+    min.segment.length = 0,
+    size = 3,
+    max.overlaps = Inf
+  ) +
+  scale_color_viridis_c(name = "usgs.r", option = "D", direction = -1) +
+  coord_sf(xlim = c(-117.6, -116.0), ylim = c(32.5, 33.5), expand = FALSE) +
+  theme_minimal(base_size = 14) +
+  theme(
+    panel.background = element_blank(),
+    panel.grid = element_blank(),
+    axis.text = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "right"
+  ) +
+  ggtitle("Relatedness (r)")
+```
+
+```{r}
+set.seed(1234)
+
+# Inbreeding
+ggplot() +
+  geom_sf(data = sd_crop, fill = "white", color = "black", size = 0.4) +
+  geom_sf(data = pop_sf, aes(color = usgs.Fis), size = 3) +
+  geom_text_repel(
+    data = pop_sf,
+    aes(geometry = geometry, label = Occurrence),
+    stat = "sf_coordinates",
+    min.segment.length = 0,
+    size = 3,
+    max.overlaps = Inf
+  ) +
+  scale_color_viridis_c(name = "usgs.Fis", option = "D", direction = -1) +
+  coord_sf(xlim = c(-117.6, -116.0), ylim = c(32.5, 33.5), expand = FALSE) +
+  theme_minimal(base_size = 14) +
+  theme(
+    panel.background = element_blank(),
+    panel.grid = element_blank(),
+    axis.text = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "right"
+  ) +
+  ggtitle("Inbreeding (FIS)")
+```
+
+
+
+```{r}
+lm1 <- lm(popdata$Fis ~ popdata$r)
+summary(lm1)
+
+ggplot(popdata, aes(x = usgs.r, y = usgs.Fis)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +
+  labs(title = "Linear Regression of Fis on r",
+       x = "Relatedness (r)", 
+       y = "Inbreeding Coefficient (Fis)") +
+  theme_minimal()
+```
+
+```{r}
+lm2 <- lm(popdata$Fis ~ popdata$He)
+summary(lm2)
+
+ggplot(popdata, aes(x = usgs.He, y = usgs.Fis)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +
+  labs(title = "Linear Regression of Fis on He",
+       x = "Genetic diversity (He)", 
+       y = "Inbreeding Coefficient (Fis)") +
+  theme_minimal()
+```
+
+```{r}
+lm3 <- lm(popdata$r ~ popdata$He)
+summary(lm3)
+
+ggplot(popdata, aes(x = usgs.He, y = usgs.r)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +
+  labs(title = "Linear Regression of r on He",
+       x = "Genetic diversity (He)", 
+       y = "Relatedness (r)") +
+  theme_minimal()
+```
+
+
+```{r}
+lm <- lm(popdata$usgs.He ~ popdata$Latitude)
+summary(lm)
+
+ggplot(popdata, aes(x = Longitude, y = usgs.He)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +
+  labs(title = "Linear Regression of Latitude on He",
+       x = "Latitude", 
+       y = "He") +
+  theme_minimal()
+```
+
+```{r}
+# No effect of elevation
+
+lm <- lm(popdata$usgs.He ~ popdata$wc2.1_30s_elev)
+summary(lm)
+
+ggplot(popdata, aes(x = wc2.1_30s_elev, y = He)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +
+  labs(title = "Linear Regression of Elevation on He",
+       x = "Elevation", 
+       y = "He") +
+  theme_minimal()
+```
+
+USGS 2018 comparison
+```{r}
+usgs <- read.csv("~/Desktop/USGS_2018 - Sheet1.csv")
+
+pop_comp <- popdata %>%
+  left_join(usgs, by = "Occurrence")
+
+```
+
+
+```{r}
+lm_r <- lm(pop_comp$r ~ pop_comp$usgs.r)
+summary(lm_r)
+
+ggplot(pop_comp, aes(x = usgs.r, y = r)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = "black") +
+  labs(title = "Old vs New r",
+       x = "USGS 2018", 
+       y = "Ours") +
+  theme_minimal()
+```
+```{r}
+lm_He <- lm(pop_comp$He ~ pop_comp$usgs.He)
+summary(lm_He)
+
+ggplot(pop_comp, aes(x = usgs.He, y = He)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = "black") +
+  labs(title = "Old vs New He",
+       x = "USGS 2018", 
+       y = "Ours") +
+  theme_minimal()
+```
+
+
+
+```{r}
+lm_Fis <- lm(pop_comp$Fis ~ pop_comp$usgs.Fis)
+summary(lm_Fis)
+
+ggplot(pop_comp, aes(x = usgs.Fis, y = Fis)) +
+  geom_point(color = "blue", size = 3) +
+  geom_smooth(method = "lm", se = TRUE, color = "red", linetype = "dashed") +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = "black") +
+  labs(title = "Old vs New Fis",
+       x = "USGS 2018", 
+       y = "Ours") +
+  theme_minimal()
+```
+
+
+
+
+
+

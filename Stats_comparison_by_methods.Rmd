@@ -1,0 +1,183 @@
+---
+title: "simulated_ddRAD"
+author: "Audrey Dickinson"
+date: "2025-07-07"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+Libraries
+```{r}
+library(ggplot2)
+library(sf)
+library(tigris)
+library(dplyr)
+library(rnaturalearth)
+library(rnaturalearthdata)
+library(ggspatial)
+library(viridis)  # Nice color scales
+library(rnaturalearthhires)
+library(ggrepel)
+library(tidyr)
+```
+
+
+```{r}
+usgs <- read.csv("Bvan_etc/USGS_2018.csv")
+he_fis <- read.csv("~/Desktop/Bvan_vcfs/Bvan_population_heterozygosity_summary_with_SE.csv")
+relatedness <- read.csv("~/Desktop/Bvan_vcfs/mean_relatedness_by_population.csv")
+
+salk <- relatedness %>%
+  left_join(he_fis, by = "Population")
+
+rm(list=c("he_fis", "relatedness"))
+
+
+he_fis_ddrad <- read.csv("~/Desktop/Bvan_filtered_vcfs_ddrad/filtered_Bvan_population_heterozygosity_summary_with_SE.csv")
+relatedness_ddrad <- read.csv("~/Desktop/Bvan_filtered_vcfs_ddrad/filtered_mean_relatedness_by_population.csv")
+
+salk_ddrad <- relatedness_ddrad %>%
+  left_join(he_fis_ddrad, by = "Population")  %>%
+  rename_with(~ paste0(.x, ".ddrad"), .cols = -Population)
+
+rm(list=c("he_fis_ddrad", "relatedness_ddrad"))
+
+# Create a named vector of population codes
+pop_names <- c(
+  "CPEN Devils Canyon" = "DC",
+  "CPEN Case Springs" = "CS",
+  "Escondido Creek Pres" = "EC",
+  "Iron Mtn South" = "IM",
+  "Gibson Highlands" = "GH",
+  "Elfin Forest Reserve" = "EF",
+  "Mount Woodson South" = "MW",
+  "Del Dios Preserve" = "DD",
+  "Oakcrest Park" = "OP",
+  "Otay Mtn South" = "OM",
+  "Encinitas Ranch" = "ER"
+)
+
+# Convert to a data frame
+pop_info <- data.frame(
+  Site = names(pop_names),
+  Code = unname(pop_names),
+  stringsAsFactors = FALSE
+)
+
+# Join
+salk <- salk %>%
+  left_join(pop_info, by = c("Population" = "Code")) %>%
+  rename_with(.fn = ~ paste0("salk_", .x), .cols = c("Mean_Pairwise_r", "mean_he", "mean_fis"))
+
+
+# Join with usgs on the full site name
+combined <- usgs %>%
+  left_join(salk, by = c("Occurrence" = "Site"))
+
+combined <- combined  %>%
+  left_join(salk_ddrad, by = "Population")
+```
+
+
+## Fis
+```{r}
+# Prepare Fis data
+fis_plot_data <- combined %>%
+  dplyr::select(Population, usgs.Fis, Fis_SE, salk_mean_fis, fis_se, mean_fis.ddrad, fis_se.ddrad) %>%
+  rename(USGS = usgs.Fis, Salk_WGS = salk_mean_fis, Salk_ddRAD = mean_fis.ddrad,
+         USGS_SE = Fis_SE, Salk_WGS_SE = fis_se, Salk_ddRAD_SE = fis_se.ddrad) %>%
+  pivot_longer(cols = c("USGS", "Salk_WGS", "Salk_ddRAD"), names_to = "Dataset", values_to = "Mean_Fis") %>%
+  mutate(SE = case_when(
+    Dataset == "USGS" ~ USGS_SE,
+    Dataset == "Salk_WGS" ~ Salk_WGS_SE,
+    Dataset == "Salk_ddRAD" ~ Salk_ddRAD_SE
+  ))
+
+# Order Population by Salk Fis if desired
+fis_plot_data$Population <- factor(fis_plot_data$Population,
+                                   levels = combined$Population[order(combined$salk_mean_fis)])
+
+# Plot Fis
+ggplot(fis_plot_data, aes(x = Population, y = Mean_Fis, color = Dataset)) +
+  geom_point(position = position_dodge(width = 0.5), size = 3) +
+  geom_errorbar(aes(ymin = Mean_Fis - 1.96 * SE, ymax = Mean_Fis + 1.96 * SE),
+                width = 0.2, position = position_dodge(width = 0.5)) +
+  labs(title = "Inbreeding Coefficient (Fis) by Population",
+       y = "Mean Fis ± 95% CI",
+       x = "Population") +
+  scale_color_manual(values = c("USGS" = "steelblue", "Salk_WGS" = "darkred", "Salk_ddRAD" = "pink")) +
+  theme_minimal(base_size = 14) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+
+## He
+```{r}
+
+# Prepare He data
+he_plot_data <- combined %>%
+  dplyr::select(Population, usgs.He, He_SE, salk_mean_he, he_se, mean_he.ddrad, he_se.ddrad) %>%
+  rename(USGS = usgs.He, Salk_WGS = salk_mean_he, Salk_ddRAD = mean_he.ddrad,
+         USGS_SE = He_SE, Salk_WGS_SE = he_se, Salk_ddRAD_SE = he_se.ddrad) %>%
+  pivot_longer(cols = c("USGS", "Salk_WGS", "Salk_ddRAD"), names_to = "Dataset", values_to = "Mean_He") %>%
+  mutate(SE = case_when(
+    Dataset == "USGS" ~ USGS_SE,
+    Dataset == "Salk" ~ Salk_WGS_SE,
+    Dataset == "Salk_ddRAD" ~ Salk_ddRAD_SE
+  ))
+
+# Order Population by Salk He if desired
+he_plot_data$Population <- factor(he_plot_data$Population,
+                                  levels = combined$Population[order(combined$salk_mean_he)])
+
+# Plot He
+ggplot(he_plot_data, aes(x = Population, y = Mean_He, color = Dataset)) +
+  geom_point(position = position_dodge(width = 0.5), size = 3) +
+  geom_errorbar(aes(ymin = Mean_He - 1.96 * SE, ymax = Mean_He + 1.96 * SE),
+                width = 0.2, position = position_dodge(width = 0.5)) +
+  labs(title = "Expected Heterozygosity (He) by Population",
+       y = "Mean He ± 95% CI",
+       x = "Population") +
+  scale_color_manual(values = c("USGS" = "steelblue", "Salk_WGS" = "darkred", "Salk_ddRAD" = "pink")) +
+  theme_minimal(base_size = 14) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## r 
+```{r}
+
+# Reshape the data to long format
+plot_data <- combined %>%
+  dplyr::select(Population, usgs.r, r_SE, salk_Mean_Pairwise_r, SE_Pairwise_r, Mean_Pairwise_r.ddrad, SE_Pairwise_r.ddrad) %>%
+  rename(USGS = usgs.r, Salk_WGS = salk_Mean_Pairwise_r, Salk_ddRAD = Mean_Pairwise_r.ddrad, 
+         USGS_SE = r_SE, Salk_WGS_SE = SE_Pairwise_r, Salk_ddRAD_SE =SE_Pairwise_r.ddrad) %>%
+  pivot_longer(cols = c("USGS", "Salk_WGS", "Salk_ddRAD"), names_to = "Dataset", values_to = "Mean_r") %>%
+  mutate(SE = case_when(
+    Dataset == "USGS" ~ USGS_SE,
+    Dataset == "Salk_WGS" ~ Salk_WGS_SE,
+    Dataset == "Salk_ddRAD" ~ Salk_ddRAD_SE
+  ))
+
+# Sort populations by Salk relatedness if you like
+plot_data$Population <- factor(plot_data$Population,
+                               levels = combined$Population[order(combined$salk_Mean_Pairwise_r)])
+
+
+# Plot
+ggplot(plot_data, aes(x = Population, y = Mean_r, color = Dataset)) +
+  geom_point(position = position_dodge(width = 0.5), size = 3) +
+  geom_errorbar(aes(ymin = Mean_r - 1.96 * SE, ymax = Mean_r + 1.96 * SE),
+                width = 0.2, position = position_dodge(width = 0.5)) +
+  labs(title = "Mean Pairwise Relatedness by Population",
+       y = "Mean Pairwise r ± 95% CI",
+       x = "Population") +
+  scale_color_manual(values = c("USGS" = "steelblue", "Salk_WGS" = "darkred", "Salk_ddRAD" = "pink")) +
+  theme_minimal(base_size = 14) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+

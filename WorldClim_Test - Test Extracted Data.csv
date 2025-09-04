@@ -1,0 +1,13 @@
+Latitude,Longitude,Occurrence,wc2.1_30s_elev,wc2.1_30s_bio_5 (Tm max),wc2.1_30s_bio_6 (Tm Min),wc2.1_30s_bio_15 (CoV),wc2.1_30s_bio_16 (PrecipWettest),wc2.1_30s_bio_17 (PrecipDryest),wc2.1_30s_bio_12,Private Alleles,Fis,He,r
+33.067,-117.271,Encinitas Ranch,81,25.2,7.4,88.29939,175,6,445,0,0.103,0.056,0.221
+33.046,-117.265,Oakcrest Park,90,25.1,7.4,88.62899,178,6,346,4,0,0.038,0.489
+33.063,-117.174,Escondido Creek Pres,148,28.4,6.5,89.1749,192,6,440,4,-0.012,0.048,0.481
+33.065,-117.128,Del Dios Preserve,237,29.6,6.2,89.45661,208,7,475,2,0.02,0.058,0.413
+33.471,-117.464,CPEN Devils Canyon,261,30.7,6.2,90.50655,197,7,317,7,-0.008,0.088,-0.05
+33.079,-117.128,Elfin Forest Reserve,317,29.9,6,90.10678,220,8,391,5,0.039,0.058,0.172
+32.836,-116.837,Gibson Highlands,590,32.4,5.3,86.25301,245,13,472,6,0.017,0.038,0.543
+33.454,-117.439,CPEN Case Springs,595,32.3,5.4,89.86234,247,9,372,2,0.007,0.052,0.029
+32.573,-116.842,Otay Mtn South,664,30.7,5.7,86.5189,244,13,344,2,-0.007,0.047,0.597
+32.976,-116.955,Iron Mtn South,672,32.4,4.6,86.40793,258,13,444,1,-0.028,0.065,0.539
+33.009,-116.971,Mount Woodson South,673,32.1,4.4,86.49128,260,13,314,2,-0.032,0.056,0.51
+,,,(Elevation) meters?,(Tm max Hottest Mo),(Tm Min coldest Mo),(CoV),(PrecipWettest mm),(PrecipDryest mm),(average Precip),,Inbreeding,Genetic Diversity,relatedness
